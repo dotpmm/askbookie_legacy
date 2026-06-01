@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AskBookie</title>
+    <style>
+        :root {
+            --primary: #dc2424ff;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #000000ff;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 700px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        header {
+            text-align: center;
+            padding: 20px 0;
+        }
+
+        h1 { margin: 0; font-size: 2rem; color: var(--primary); }
+        p.subtitle { color: #64748b; margin-top: 5px; }
+
+        .search-box {
+            background: var(--card);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            display: flex;
+            gap: 10px;
+        }
+
+        input {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 16px;
+            outline: none;
+        }
+
+        input:focus { border-color: var(--primary); }
+
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+
+        button:hover { background-color: #7b0d0dff; }
+        button:disabled { background-color: #502a2aff; cursor: not-allowed; }
+
+        #result-area {
+            background: var(--card);
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            display: none;
+            line-height: 1.6;
+        }
+
+        .sources {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #e2e8f0;
+            font-size: 0.9em;
+            color: #64748b;
+        }
+
+        .loading {
+            text-align: center;
+            color: #64748b;
+            display: none;
+        }
+    </style>
+
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <script>
+    window.MathJax = {
+        tex: {
+            inlineMath: [['$', '$'], ['\\(', '\\)']],
+            displayMath: [['$$', '$$'], ['\\[', '\\]']]
+        },
+        svg: { fontCache: 'global' }
+    };
+    </script>
+    <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+</head>
+
+<body>
+<div class="container">
+    <header>
+        <h1>AskBookie</h1>
+        <p class="subtitle">PESU's Academic RAG</p>
+    </header>
+
+    <div class="search-box">
+        <input type="text" id="queryInput" placeholder="query" autocomplete="off">
+        <button onclick="askQuestion()" id="askBtn">Ask</button>
+    </div>
+
+    <div class="loading" id="loader">
+        Generating answer
+    </div>
+
+    <div id="result-area">
+        <div id="answer-content"></div>
+        <div class="sources" id="sources-content"></div>
+    </div>
+</div>
+
+<script>
+    async function askQuestion() {
+        const input = document.getElementById("queryInput");
+        const btn = document.getElementById("askBtn");
+        const loader = document.getElementById("loader");
+        const resultArea = document.getElementById("result-area");
+        const answerDiv = document.getElementById("answer-content");
+        const sourcesDiv = document.getElementById("sources-content");
+
+        const query = input.value.trim();
+        if (!query) return;
+
+        btn.disabled = true;
+        loader.style.display = "block";
+        resultArea.style.display = "none";
+
+        try {
+            const response = await fetch("/ask", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ query: query })
+            });
+
+            const data = await response.json();
+
+            if (data.error) {
+                answerDiv.innerHTML = `<span style="color:red">Error: ${data.error}</span>`;
+            } else {
+                answerDiv.innerHTML = marked.parse(data.answer);
+
+                if (window.MathJax) {
+                    MathJax.typesetPromise();
+                }
+
+                if (data.sources && data.sources.length > 0) {
+                    const uniqueSources = [...new Set(data.sources)];
+                    sourcesDiv.innerHTML = "<strong>Sources:</strong> " + uniqueSources.join(", ");
+                } else {
+                    sourcesDiv.innerHTML = "";
+                }
+            }
+
+            resultArea.style.display = "block";
+        } catch (err) {
+            console.error(err);
+            alert("Failed to connect to the server.");
+        } finally {
+            btn.disabled = false;
+            loader.style.display = "none";
+        }
+    }
+
+    document.getElementById("queryInput").addEventListener("keypress", function(event) {
+        if (event.key === "Enter") {
+            askQuestion();
+        }
+    });
+</script>
+
+</body>
+</html>
